@@ -205,6 +205,10 @@ def main():
     ap.add_argument("--title", default=os.environ.get("HBIS_TITLE"),
                     help="operator's CI Web Group title (or $HBIS_TITLE). "
                          "REQUIRED.")
+    ap.add_argument("--sales", default="",
+                    help="Slack user ID of the salesperson still finishing "
+                         "payment/MSA with the client. Adds one tagged line; "
+                         "omit once account setup is done.")
     ap.add_argument("--name")
     ap.add_argument("--mention", default="",
                     help="Slack user ID(s) of the client, comma-separated "
@@ -267,7 +271,7 @@ def main():
                 ("DUE", due_phrase(a.due, a.due_date, a.far_due)), ("SENDER", a.sender),
                 ("SENDER_FIRST", a.sender.split()[0]), ("TITLE", a.title),
                 ("CHANNEL", (row.get("slack_channel") or "your project channel").strip()),
-                ("MENTION", ""),
+                ("MENTION", ""), ("SALES_LINE", ""),
             ]:
                 body = body.replace("{{" + token + "}}", val)
             left = re.findall(r"\{\{(\w+)\}\}", body)
@@ -319,7 +323,12 @@ def main():
                        ("EDITION_URL", e["href"]), ("DUE", due_phrase(a.due, a.due_date, a.far_due)), ("SENDER", a.sender),
                        ("SENDER_FIRST", a.sender.split()[0]), ("TITLE", a.title),
                        ("CHANNEL", a.channel), ("MENTION", mention_tag(a.mention)),
-                       ("GREETING", mention_tag(a.mention).strip() or name)]:
+                       ("GREETING", mention_tag(a.mention).strip() or name),
+                       ("SALES_LINE", (f"<@{a.sales.strip()}> is wrapping up your "
+                                       "account setup with you. ")
+                        # A Slack tag means nothing in an email, so the
+                        # email variants leave the line out.
+                        if a.sales.strip() and not a.email else "")]:
         tpl = tpl.replace("{{" + token + "}}", val)
     # The Gmail connector silently replaces `www.`-prefixed URLs with the
     # literal text "[link removed]" (observed 2026-09-29 on a client batch: the

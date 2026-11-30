@@ -357,6 +357,7 @@ Also treat these as **stop-and-ask**, never auto-draft:
 python3 "<skill dir>/resolve.py" render \
   --slug <slug> --name <first> --edition <key> --due "Fri Oct 3" \
   --mention U0AAAAAAAAA            # comma-separate multiple accounts
+  --sales U0BBBBBBBBB              # only while payment/MSA are still open
 ```
 
 **Always pass `--mention`.** A first name in the greeting is just text —
@@ -504,6 +505,45 @@ folder, and would wipe anything kept inside it.
 Asana (Step 5b) is the shared record — the log is the local working copy that
 makes a chase cheap to plan.
 
+## The welcome message (2026-11-30) — read before rendering
+
+`message-template.md` and `email-template.md` are the **welcome message**, built
+on the Hydra Video Arsenal onboarding process (six start gates, 2026-11-12). The
+older queue-position copy is retired. Keep all of this in any rewrite:
+
+- **Lead with the welcome video** (`youtube.com/watch?v=_ikG2zPFdjM`, about
+  11 minutes). It explains what happens next and that the project runs in Slack.
+- **Never send the onboarding presentation link.** The muse.ai Client
+  Onboarding Presentation is not for clients, even though the Arsenal deck
+  calls it a companion link. The video is enough.
+- **Three client items set the start date:** HBIS brief, content build map,
+  design brief. Payment, MSA and the launch call are not on the client's list.
+- **HBIS and design brief in the same message.** The design brief link is
+  https://claude.ai/artifact/7Bxeto7yCA7oKckW5yhYAc, a public doc holding Part A
+  (what it is) and Part B (the prompt). The client runs Part B in the same AI
+  assistant and posts the result in their channel. Open the link logged out
+  before a batch to confirm it still loads publicly. Never link an internal
+  review copy of the design brief: those carry staff notes.
+- **The content prompt still "comes next".** It has no public link yet, so do
+  not invent one.
+- **No queue, build-order or timeline promise.** Never promise a start date or
+  a place in line while a start gate is still open.
+- **`--sales <Slack ID>`** adds "<@sales> is wrapping up your account setup with
+  you." Pass it only while payment or MSA are still open with the salesperson;
+  omit it once they are done. Email variants leave the line out (a Slack tag
+  means nothing in email). Never write "the first two" items: the client's list
+  no longer contains payment or MSA, so that phrase would point at the HBIS and
+  content map.
+- **Keep the "New to AI tools?" offer.**
+- **A client who already got the older copy** gets a short follow-up with just
+  the design brief section (link, Part B instruction, "drop it here too"),
+  repeating their existing HBIS due date. Do not resend the whole welcome.
+
+**Still on older copy:** `message-template-inprogress.md`,
+`email-template-inprogress.md` and `nudge-templates.md` predate the welcome
+message. Before rendering any of them, show the operator the text and flag
+that it predates the current process.
+
 ## Pick the template by BUILD STATE first
 
 **Establish whether the build has started before you write a word. ASK
@@ -557,13 +597,12 @@ credibility than a late brief ever does.
 
 | build state      | template                                           | the lever                              |
 | ---------------- | -------------------------------------------------- | -------------------------------------- |
-| not started      | `message-template.md`                              | production queue position              |
+| not started      | `message-template.md`                              | the three start gates (no queue claim) |
 | ALREADY underway | `message-template-inprogress.md` (`--in-progress`) | shapes the build vs. corrects it later |
 
-**Not started** — the motivator is the queue: builds enter production in the
-order completed briefs arrive, so their place is set by when theirs lands, not
-when they signed up. True, checkable, and it matches what CIWG already tells
-clients.
+**Not started** — the motivator is the start date: it is set once the HBIS
+brief, content build map and design brief are all in. The welcome message no
+longer makes a production-queue claim (see The welcome message above).
 
 **Already underway — ALWAYS include the fact-update instruction.** It is baked
 into `message-template-inprogress.md` as of 2026-09-18. Learned from a client
@@ -592,7 +631,8 @@ with their account.
 ## The one thing EVERY message must carry, both states
 
 **The brief must be FULLY filled out.** Never imply a partial one is usable.
-Not-started: an incomplete brief does not enter the queue. In-progress:
+Not-started: the welcome asks for exact facts and "no blanks — write N/A".
+In-progress:
 whatever they leave blank, we keep guessing at, and they will see the guesses
 in the result. Both framings live in the templates — keep them in any rewrite.
 
@@ -693,14 +733,14 @@ Slack Connect blocks sends and scheduling, so Slack is always a draft.
 #3, stop — no fourth message, no phone call, and never propose that the
 operator ring a client about it. The position (Kimberly, 2026-09-16):
 completing the HBIS is the
-client's responsibility, and a client who will not send it is choosing their
-own place in the queue. Report who is outstanding and how long their build has
+client's responsibility, and a client who will not send it is choosing to
+push back their own start date. Report who is outstanding and how long their build has
 been waiting; propose nothing beyond that.
 
 ## The example brief — `example-brief.md`
 
 Clients have no idea what a good HBIS looks like. The templates tell them to
-"give it your all" and to fill it out completely; the example is the thing that
+to be exact and leave no blanks; the example is the thing that
 actually shows them the bar. It is a **complete 24-section brief for a fictional
 plumbing company** — ~13,800 words, every required H2 in the exact
 contract order, tables where structure helps, the owner quoted verbatim where
