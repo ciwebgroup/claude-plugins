@@ -1,6 +1,6 @@
 ---
 name: staging-review
-description: Pre-client review gate for Hydra sites. Before any staging/dev link goes to a client, review the whole site against the client's HBIS brief and everything they've been told since — copy (spelling, grammar, capitalization), brief accuracy, removed services creeping back, design defects, 375px mobile overflow, mobile PageSpeed (90+), the two required sidebar menus, page placement, and whether the lead forms can actually send and be read. Sites that fail are held, get a full fix list on the Hydra Production Tracker with the Viber @-mentioned, and move to Viber - Changes. Client messages are drafts only. Use when the user says "/staging-review", "review the sites ready for client review", "is <client> ready for the client?", "check staging before we send it", "review <client>'s staging site", or before sending any client a staging or dev link.
+description: Pre-client review gate for Hydra sites. Before any staging/dev link goes to a client, review the whole site against the client's HBIS brief and everything they've been told since — copy (spelling, grammar, capitalization), brief accuracy, removed services creeping back, design defects, 375px mobile overflow, mobile PageSpeed (90+), the two required sidebar menus, page placement, whether the lead forms can actually send and be read, and launch readiness (a real test lead, phone numbers vs call tracking, legacy redirects, the first-visit call button, GA4 and Search Console, the build that goes live), re-checked on production after go-live. Sites that fail are held, get a full fix list on the Hydra Production Tracker with the Viber @-mentioned, and move to Viber - Changes. Client messages are drafts only. Use when the user says "/staging-review", "review the sites ready for client review", "is <client> ready for the client?", "check staging before we send it", "review <client>'s staging site", or before sending any client a staging or dev link.
 ---
 
 # /staging-review: review a Hydra site before the client sees it
@@ -82,10 +82,14 @@ person's preference.
 - Mobile PageSpeed under 90 (step 6c). The client reviews content, not scores, so a slow site
   doesn't hold the link — but it goes on the Viber's fix list as a required item, and it has
   to reach 90+ before go-live.
-- Tracking: missing call tracking/WhatConverts, GA4 key events, the legacy GA tag. These are
-  launch-phase (QA-01). Log them on the task as "carry to QA-01"; never call the build
-  blocked over them. (WhatConverts' tag is often injected late by WP Rocket, so it isn't
-  visible in page source — don't report "no call tracking" from source alone.)
+- **Launch readiness** (step 6d): the test lead reaching the inbox and call tracking, phone
+  numbers call tracking won't swap, legacy URLs that 404 or land on a generic page, a call
+  button the cookie banner covers, GA4 conversions and Search Console access. The client
+  can review without these, so they don't hold the link. But each one **blocks go-live**,
+  goes in the fix list's **Launch readiness** section with an owner, and is re-checked on
+  production after launch (step 11). Never call the *build* blocked over them.
+  (WhatConverts' tag is often injected late by WP Rocket or Tag Manager, so it isn't visible
+  in page source — don't report "no call tracking" from source alone.)
 
 ### Live-site claims stay (2026-10-16, refined 10-21)
 
@@ -164,8 +168,32 @@ Two silent failures, both of which pass the build:
    **scroll the page fully and force `[data-reveal]` blocks visible first** — three earlier
    gate rounds missed this because axe ran before the form was on screen.
 
-Either failure is **the first item on the fix list**. The fix includes "submit a real test
-lead and confirm it arrives". Do not submit test leads to a client's site yourself.
+3. **Forms that look configured but post nowhere** (2026-12-01). A site launched with every
+   page carrying `__PMS_CONFIG__`, yet its forms had never sent: the override's own submit
+   helper read its endpoint from a build-time variable that is empty in the browser bundle,
+   and printed "Form submissions are not configured for this environment." Visitors who
+   clicked submit (some two or three times) were logged by WhatConverts at the click, so the
+   records looked like leads for months. Open the file every form posts through (often
+   `overrides/<slug>/lib/forms/*` or a `relay-client`) and confirm the endpoint comes from
+   `window.__PMS_CONFIG__`, not `import.meta.env` / `process.env`. Also grep the crawled
+   pages' JS for "not configured".
+
+Any of these failures is **the first item on the fix list**.
+
+**The test lead** (2026-12-01). None of the checks above proves a lead arrives, so every
+review also needs one real test lead per form type. The operator never submits it (a test
+lead emails the client, and WhatConverts records it at the click). It's a **Viber** step:
+after the forms pass the checks above, the Viber sends one lead per form with **"TEST"** in
+the name and message, then posts on the task where it was confirmed:
+
+- the PMS form submissions (`pms_form_submission`, or the PMS admin) show it stored, **and**
+- the notification reached the client's lead inbox. Check the form's notification address
+  against the brief; don't assume the default.
+
+WhatConverts usually isn't on staging, so its half of the proof goes under **Launch
+readiness** as "test lead visible in WhatConverts", re-checked at step 11. If the Viber
+hasn't posted the test-lead proof, the review can still pass on content, but the item stays
+open as a go-live blocker.
 
 ## Step 5 — Parallel checks
 
@@ -185,6 +213,8 @@ Run these together:
   `<title>` too.
 - **Sidebar check** (step 6), **placement + town check** (step 6b) and **PageSpeed** (step 6c,
   in the background — it takes a few minutes).
+- **Launch readiness** (step 6d): `phones.py`, `legacy-redirects.py` (background) and
+  `first-visit-cta.js` in its own browser tab.
 
 ## Step 6 — Sidebar menus (standing check since 2026-10-14)
 
@@ -262,12 +292,66 @@ profile) when PSI refuses the call. Set `PAGESPEED_API_KEY` to stay on PSI. Read
   JSON). Font-swap layout shift is a CSS-only fix.
 - Staging has no GTM or call-tracking scripts yet, so the live site will score a little
   lower than staging. A staging score just over 90 is a "re-measure after go-live" note under
-  **Carry to QA-01**.
+  **Launch readiness**.
 
 Every page under the bar goes on the fix list under **Performance**: page, median score and the
 failing metrics, the LCP element or the blocking script, and "done when: 90+ mobile median on
 `pagespeed.sh`". If the fix is outside the override (shared shell, core components), say so,
 so the Viber can route it to the platform team rather than hack it locally.
+
+## Step 6d — Launch readiness (since 2026-12-01)
+
+SEO triage on live Hydra sites kept finding the same misses after launch: forms that never
+sent, calls that tracking never counted, old addresses that 404 or dump visitors on a hub
+page, cookie banners over the only call button, sites with no conversions or Search Console
+access, and a production site months behind its branch. None of these hold the client's
+review link, but **each one blocks go-live**. Check them here, list them under **Launch
+readiness** with an owner, and re-check on production at step 11.
+
+1. **Test lead** — the Viber's proof from step 4 (stored in the PMS + in the client's inbox).
+   Missing proof is an open item, not a pass.
+2. **Phone numbers vs call tracking.**
+   ```bash
+   python3 scripts/phones.py <work-dir>/<slug> <number WhatConverts replaces> [...]
+   ```
+   Get the swap number(s) from the client's WhatConverts profile (or the AM). Call tracking
+   swaps only the exact numbers it's told about, so every **NOT SWAPPED** number on the site is
+   calls nobody counts. That includes a number changed after tracking was set up, and a
+   second location's line. Then check the **Google Business Profile**: the number on the
+   listing should be the GBP tracking line, not the raw office number. Otherwise Google calls
+   aren't tracked in WhatConverts. Note a listing that needs re-verification, since edits
+   don't show until it passes. Also note any booking button (Housecall Pro, ServiceTitan,
+   a popup form) whose leads reach neither WhatConverts nor GA4.
+3. **Legacy URLs.**
+   ```bash
+   python3 scripts/legacy-redirects.py <work-dir>/<slug> https://www.<client-domain> \
+     https://<slug>-stg.ciwebgroup.com
+   ```
+   Before cutover the domain still serves the old site, so its sitemap is the legacy URL list
+   (the script reads only the sitemaps, never every page). Every **404** is a lost visitor and
+   a lost ranking. **Generic** means an old service or town address lands on the homepage or a
+   hub instead of the matching page; check each against the site's own page list and give the
+   right target. A whole retired page family (e.g. hundreds of service-in-town pages) should
+   still redirect page by page to the closest live service page, not all to one hub. **Chain**
+   (2+ hops) gets flattened to one. Put counts and a sample in the fix list, and attach the TSV
+   to the task (paste it, since the Asana connector can't upload files).
+4. **First visit on a phone.** Paste `scripts/first-visit-cta.js` into the JavaScript tool (it
+   clears this site's consent in your browser so the cookie banner shows, as it does for a
+   real visitor), then poll. Any covered call button goes on the list with what covers it
+   (`coveredBy`: the cookie banner, a chat invite or a popup). It's a go-live blocker when
+   **every** call button on the first screen is covered, or there is none on the first screen
+   *and* no sticky call bar. A covered hero button with a working sticky bar is a fix, not a
+   blocker. Confirm with a screenshot before reporting.
+5. **GA4 and Search Console.** Ask whoever owns setup (or check the tracking task) and record:
+   the GA4 property exists and has key events for calls and form leads; Tag Manager is in the
+   site config; Search Console is verified **and** our reporting account has API access.
+   Verification and API access are separate grants, so a verified site still can't be
+   queried. All must be in place before launch, not added after, or the first weeks of data
+   are gone for good.
+6. **The build that will go live.** Fetch `https://<slug>-stg.ciwebgroup.com/.hydra/deploy-state.json`
+   and compare its commit with the client branch's latest. Green CI isn't proof of a deploy:
+   pushes can silently not deploy. Note the commit, so step 11 can confirm production
+   serves the same one.
 
 ## Step 7 — Verify, then write the fix list
 
@@ -278,8 +362,9 @@ the section above. Then write the fix list from `fixlist-template.md`:
 
 - Open with what **passed**. Vibers act faster on a list that credits the work.
 - Order: critical (forms) → visible to the client now → against the brief / removed services
-  → sidebar → placement + town → mobile → performance → copy → technical. Non-blocking soft claims go in
-  **Client to confirm**; tracking findings go in **Carry to QA-01**.
+  → sidebar → placement + town → mobile → performance → copy → technical → launch readiness.
+  Non-blocking soft claims go in **Client to confirm**; step 6d findings go in **Launch
+  readiness**, each with an owner (Viber, AM, platform team or the tracking owner).
 - Quote exactly, give page paths and counts, and say what to do instead. For each item give
   the file or page, the current value, the client's exact wording where it applies, and a
   "done when" line — the Viber should be able to act without asking anything.
@@ -345,9 +430,31 @@ In the same turn, **without asking** (2026-10-28):
 Only roll Next Follow-Up Due forward in bulk on tasks in **AM: Client Review** or **Pending
 HBIS** — those are the stages where the ball is with the client.
 
+## Step 11 — Post-launch re-check (first business day after go-live, or when asked)
+
+Staging can't prove everything. Once the domain points at Hydra, re-run the launch-readiness
+items against **production** and post the result on the task:
+
+1. `https://www.<domain>/.hydra/deploy-state.json` shows the commit noted at step 6d (or a
+   newer one from the same branch). An old commit means production is serving a stale build:
+   flag it to the platform team before anything else.
+2. The Viber's TEST lead (or a fresh one, sent by the Viber) is visible in **WhatConverts**,
+   and the numbers on the live homepage and `/contact` swap to tracking numbers in a normal
+   browser with no consent choice saved.
+3. The Google Business Profile shows the GBP tracking line.
+4. `legacy-redirects.py` against the production host: 0 × 404, 0 × chain. Wait ~15 minutes
+   after the deploy first, because warm edge caches serve the old redirect map for a few minutes
+   and can cache a 404 for 24 hours.
+5. GA4 is receiving visits and key events, and the Search Console API returns rows.
+6. `first-visit-cta.js` on the production homepage (tracking and chat scripts are only there
+   now, and a chat invite can cover the call button).
+
+Anything still failing is a post-launch defect: post it on the task with an owner, and keep
+the task open until it's fixed.
+
 ## What to say at the end
 
-A table: site | result (pass / held) | top blocker | mobile PageSpeed (home median) | what was
-posted. Then list the drafts
+A table: site | result (pass / held) | top blocker | mobile PageSpeed (home median) | launch
+readiness (open items) | what was posted. Then list the drafts
 waiting for the operator to send, by draft ID. Then list any decisions only the operator can
 make (policy-breaking live claims, brief-vs-live conflicts, anything held for a client answer).

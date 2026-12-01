@@ -42,13 +42,22 @@ are ready for client review", "is examplehvac ready for the client?") or run
 | **Placement**: homepage, mega menu, sitemap HTML + XML, parent sidebar, final URLs only | crawl + astro-island props |
 | **Town in the page**: H1, meta title and description name the town | the review agent |
 | Visual: hero rendering, header controls, clipped badges | screenshots |
+| **Forms post somewhere**: the submit helper reads its endpoint from `__PMS_CONFIG__`, not an empty build-time variable | file check + grep of the page JS |
+| **Test lead** per form, confirmed in the PMS and the client's inbox (sent by the Viber, never by the operator) | Viber's proof on the task |
+| **Phone numbers vs call tracking**: numbers WhatConverts won't swap, the Google listing's number, untracked booking buttons | `scripts/phones.py` + the GBP listing |
+| **Legacy URLs**: every old-site address ends on the right page in one hop, not a 404 or a generic hub | `scripts/legacy-redirects.py` |
+| **First visit on a phone**: call button not covered by the cookie banner or chat; sticky call bar | `scripts/first-visit-cta.js` in the browser |
+| **GA4 key events + Search Console API access** in place before launch | the tracking owner |
+| **The build that goes live** matches the client branch | `/.hydra/deploy-state.json` |
+| **Post-launch re-check** on production: build, WhatConverts, GBP line, redirects, GA4/GSC, first visit | step 11, first business day after go-live |
 
 Every agent claim is checked against the brief, the live site and the staging page before
 it's posted. Each finding is sorted into **blocks the link** (broken or unreadable forms,
 invented facts, wrong contact details, removed items back, placeholders) or **doesn't block**
 (soft claims the client never confirmed go to the client to confirm; a sub-90 PageSpeed score
-is a required Viber fix and a go-live blocker, not a link blocker; tracking gaps carry to
-QA-01). A claim the client's live site already makes is not an invented fact.
+is a required Viber fix and a go-live blocker, not a link blocker; launch-readiness items
+such as tracking, legacy redirects and the first-visit call button block go-live, not the
+link). A claim the client's live site already makes is not an invented fact.
 
 ## What it does with a fail
 
@@ -88,6 +97,13 @@ All read-only against the site: plain `curl` GETs, no form submissions.
 - `scripts/pagespeed.sh <work-dir> <url> <path>...`: mobile PageSpeed, 3 runs per page, median
   vs the 90+ bar, with the LCP element named. Set `PAGESPEED_API_KEY` to stay on PSI.
 - `scripts/sidebar.py <work-dir>`: the two-menu check on every city page.
+- `scripts/phones.py <work-dir> [swap-number ...]`: every phone number on the site, flagging
+  numbers call tracking won't swap.
+- `scripts/legacy-redirects.py <work-dir> <old-site-url> <target-url>`: reads the old site's
+  sitemaps once, then follows every old address on staging (or production) and grades it ok,
+  404, generic, chain or loop.
+- `scripts/first-visit-cta.js`: pasted into the browser's JavaScript tool; clears this site's
+  consent in your browser and checks the first screen at 375px for a covered call button.
 - `scripts/mobile-scan.js`: pasted into the browser's JavaScript tool; scans every page in a
   375px iframe.
 - `scripts/md2asana.py <fixlist.md> <viber-gid> "<opening>"`: fix list → Asana `html_text`

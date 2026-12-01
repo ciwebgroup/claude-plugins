@@ -6,7 +6,8 @@ Checked against: <brief file> + <post-brief decisions: who, when>.
 **Passed (nice work):** <what's right: facts, constraints honoured, mobile, links, sidebar>.
 
 ## Critical — lead forms
-1. <only if __PMS_CONFIG__ is missing: say what, how many pages, the fix, and "send a test lead">
+1. <only if a step-4 check fails (__PMS_CONFIG__ missing, unreadable form, or a submit helper with no endpoint): say what, how many pages, the fix>
+- Test lead: <Viber to send one TEST lead per form and post where it was confirmed (PMS + client inbox)>
 
 ## Visible to the client now
 <only if the client already has the link>
@@ -37,6 +38,12 @@ Checked against: <brief file> + <post-brief decisions: who, when>.
 ## Technical
 - <canonicals, old-domain links, hot-linked images, duplicates, schema>
 
-## Carry to QA-01 (not blocking)
-- <call tracking, GA4 key events, legacy GA tag findings>
+## Launch readiness (doesn't hold the client link; blocks go-live)
+Each item names an owner and a "done when".
+- **Test lead:** <Viber's TEST lead per form: stored in PMS? in the client's inbox? / not sent yet>. WhatConverts confirmation re-checked after launch.
+- **Phone numbers:** <numbers on the site NOT SWAPPED by call tracking, with page counts>; Google listing shows <tracking line / raw number>; <booking buttons whose leads reach neither WhatConverts nor GA4>.
+- **Legacy URLs:** <N> old addresses checked: <a> x 404, <b> x generic (land on a hub), <c> x chain. Sample: <old -> current -> should be>. Full TSV in the next comment.
+- **First visit on a phone:** <call button covered by the cookie banner / chat invite on <pages>; no sticky call bar>.
+- **GA4 + Search Console:** <key events for calls and forms set? Search Console verified and API access granted?>
+- **Build:** staging serves <commit>; client branch head is <commit>.
 - <pages scoring just over 90 on staging: re-measure mobile PageSpeed after go-live, once tracking scripts are on>
