@@ -44,12 +44,12 @@ are ready for client review", "is examplehvac ready for the client?") or run
 | Visual: hero rendering, header controls, clipped badges | screenshots |
 | **Forms post somewhere**: the submit helper reads its endpoint from `__PMS_CONFIG__`, not an empty build-time variable | file check + grep of the page JS |
 | **Test lead** per form, confirmed in the PMS and the client's inbox (sent by the Viber, never by the operator) | Viber's proof on the task |
-| **Phone numbers vs call tracking**: numbers WhatConverts won't swap, the Google listing's number, untracked booking buttons | `scripts/phones.py` + the GBP listing |
+| **Phone numbers vs call tracking**: numbers WhatConverts won't swap, the Google listing's number, untracked booking buttons. Clients without call tracking only get the one-correct-number check | `scripts/phones.py` + the GBP listing |
 | **Legacy URLs**: every old-site address ends on the right page in one hop, not a 404 or a generic hub | `scripts/legacy-redirects.py` |
 | **First visit on a phone**: call button not covered by the cookie banner or chat; sticky call bar | `scripts/first-visit-cta.js` in the browser |
 | **GA4 key events + Search Console API access** in place before launch | the tracking owner |
 | **The build that goes live** matches the client branch | `/.hydra/deploy-state.json` |
-| **Post-launch re-check** on production: build, WhatConverts, GBP line, redirects, GA4/GSC, first visit | step 11, first business day after go-live |
+| **Post-launch re-check** on production: build, WhatConverts (if the client has call tracking), GBP line, redirects, GA4/GSC, first visit | step 11, first business day after go-live |
 
 Every agent claim is checked against the brief, the live site and the staging page before
 it's posted. Each finding is sorted into **blocks the link** (broken or unreadable forms,
