@@ -25,13 +25,14 @@ import { signInHint } from "./lib/auth.mjs"
 import {
     debug,
     emit,
-    getClientMapping,
+    getClientMappingStatus,
     hookDeadline,
     postInject,
     readStdin,
 } from "./lib/config.mjs"
 import { detectBranch, detectRepoName } from "./lib/engram.mjs"
 import { clientFacts } from "./lib/clientPaths.mjs"
+import { capContext, scrubSecrets } from "./lib/safety.mjs"
 
 /** Below this the server would not look anyway — save the round trip. */
 const MIN_PROMPT_CHARS = 15
@@ -56,13 +57,21 @@ try {
 
     // Repo + branch only (two instant git calls). Never `git status` here:
     // on a large checkout it takes seconds and starves the API call.
-    const mapping = getClientMapping(payload.cwd)
+    // A mapping file that exists but names no usable client fails CLOSED:
+    // nothing is retrieved, rather than a search across every client.
+    const mappingStatus = getClientMappingStatus(payload.cwd)
+    if (mappingStatus.state === "invalid") {
+        debug(".ciwg-client.json is present but invalid — injecting nothing")
+        process.exit(0)
+    }
+    const mapping = mappingStatus.mapping ?? null
     const repo = detectRepoName(payload.cwd, { deadline })
     const branch = repo ? detectBranch(payload.cwd, { deadline }) : null
     const result = await postInject(
         {
             event: "prompt",
-            prompt: prompt.slice(0, PROMPT_CHARS),
+            // Credentials are removed here, before the prompt leaves the machine.
+            prompt: scrubSecrets(prompt).slice(0, PROMPT_CHARS),
             sessionId: typeof payload.session_id === "string" ? payload.session_id : null,
             facts: {
                 repo,
@@ -93,7 +102,7 @@ try {
         process.exit(0)
     }
 
-    const context = result.ok && typeof result.data?.context === "string" ? result.data.context : ""
+    const context = result.ok && typeof result.data?.context === "string" ? capContext(result.data.context) : ""
     if (!context) {
         debug(result.ok ? "server injected nothing" : `inject call failed: ${result.status}`)
         process.exit(0)

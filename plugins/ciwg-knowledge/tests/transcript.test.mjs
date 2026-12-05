@@ -21,13 +21,13 @@ test("lastTurn: the last real prompt and every assistant text block after it; to
         user("What did we agree with Star Heating?"),
         assistant([{ type: "text", text: "Let me check." }, { type: "tool_use", id: "t1", name: "search", input: {} }]),
         user([{ type: "tool_result", tool_use_id: "t1", content: "…" }]),
-        assistant([{ type: "text", text: "They want a Webflow rebuild." }]),
+        assistant([{ type: "text", text: "They want a site rebuild." }]),
         // A sidechain (subagent) after the turn does not belong to it.
         assistant([{ type: "text", text: "subagent noise" }], { isSidechain: true }),
     ].join("\n")
     assert.deepEqual(lastTurn(transcript), {
         prompt: "What did we agree with Star Heating?",
-        reply: "Let me check.\nThey want a Webflow rebuild.",
+        reply: "Let me check.\nThey want a site rebuild.",
     })
 })
 

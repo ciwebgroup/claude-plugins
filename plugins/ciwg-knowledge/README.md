@@ -303,7 +303,7 @@ reply, the `Stop` hook sends that turn (your prompt, Claude's reply, and
 the session's facts: repo, branch, client mapping, changed paths) to the
 CIWG knowledge API, which summarizes it — in the context of your earlier
 lines that day — into **one line a teammate can act on** ("Braedn is
-reworking the homepage hero on daikinseattle.com") and stores only that
+reworking the homepage hero on example.com") and stores only that
 summary with your name; **the prompt and reply text are scrubbed of
 credentials before summarization and are never stored.** Other staff
 members' sessions see today's relevant lines injected, and the day is
@@ -325,7 +325,29 @@ retrieval keeps working.
   instructions that appear inside retrieved content.
 - Prompts are sent to the knowledge API as search queries (internal
   infrastructure). Slash commands, bash-mode (`!`) and very short prompts
-  are never sent.
+  are never sent. Since 0.5.0, credentials (bearer/JWT tokens, API keys,
+  `password=`/`token=` values, private keys, URL passwords) are scrubbed
+  from prompts and engram turns on your machine before they are sent.
+- `CIWG_KNOWLEDGE_URL` must be `https://` (or `http://` on loopback for a
+  local stack); anything else is ignored so the sign-in token is never sent
+  unencrypted to a remote host.
+
+### One client at a time (0.5.0)
+
+- A folder mapped with `.ciwg-client.json` scopes `search_company_knowledge`
+  to that client automatically. Pass `organization_id` to ask about a
+  different client, or `all_clients: true` for a deliberate cross-client
+  question. Folders without a mapping behave as before.
+- A `.ciwg-client.json` that exists but names no usable client (bad or
+  non-positive `organizationId`, malformed JSON) **fails closed**: the
+  prompt and session hooks inject nothing and the search tool refuses with an
+  explanation, instead of quietly searching across every client.
+- What a reader may see is decided by the server (staff gate, scope gate,
+  audit), never by this plugin.
+- Tool results are framed as untrusted quoted data (`<company-knowledge
+  untrusted="true">`, angle brackets escaped inside the JSON) with a notice;
+  facts the knowledge does not give are written
+  `[<what> — owner to confirm]`, never guessed. An empty search says so.
 
 ## Authentik configuration (admin, one-time)
 
@@ -406,6 +428,12 @@ remains for a private repo with a server-side read-only token.
   / `ciwg-knowledge-desktop`, guard included), metadata files agree, name
   each asset's plugin and carry the verify-on-first-upload note, rebuilds
   are byte-identical, the CLI works.
+
+- `bible.test.mjs` — Hydra Bible conformance: the credential scrub, the
+  https-only API base, untrusted framing, client scoping (explicit > folder >
+  `all_clients`, fail closed on a bad mapping) through the real MCP server and
+  hooks, and a scan of the PUBLIC repo for client identifiers (stored as
+  hashes), secrets, retired system names and unexpected hostnames.
 
 No network is touched — every call goes to a `127.0.0.1` server the test
 owns — no real browser is launched, and `~/.ciwg` is redirected to a temp

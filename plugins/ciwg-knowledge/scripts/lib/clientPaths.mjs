@@ -7,7 +7,7 @@
  * can inject the right client's profile without anyone naming the client.
  *
  * Only the client-shaped PART of a path is kept and sent (e.g.
- * "overrides/goldstarplumbingaz/"), never the full path or any other file.
+ * "overrides/northwindplumbing/"), never the full path or any other file.
  */
 
 import { existsSync, mkdirSync, readdirSync, statSync } from "node:fs"

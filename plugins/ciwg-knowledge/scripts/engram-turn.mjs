@@ -21,6 +21,7 @@ import {
     readStdin,
 } from "./lib/config.mjs"
 import { collectGitFacts, detectRepoName } from "./lib/engram.mjs"
+import { scrubSecrets } from "./lib/safety.mjs"
 import { lastTurnFromFile } from "./lib/transcript.mjs"
 
 /** Per-field cap sent for summarization (the server clips again). */
@@ -56,8 +57,9 @@ try {
             organizationId: mapping?.organizationId ?? null,
             clientName: mapping?.clientName ?? null,
             paths: Array.isArray(facts?.topPaths) ? facts.topPaths.slice(0, 10) : [],
-            prompt: turn.prompt.slice(0, TEXT_CHARS),
-            reply: turn.reply.slice(0, TEXT_CHARS),
+            // Credentials are removed here, before anything leaves the machine.
+            prompt: scrubSecrets(turn.prompt).slice(0, TEXT_CHARS),
+            reply: scrubSecrets(turn.reply).slice(0, TEXT_CHARS),
         },
         { deadline }
     )

@@ -50,7 +50,7 @@ import {
 import {
     debug,
     emit,
-    getClientMapping,
+    getClientMappingStatus,
     hookDeadline,
     postInject,
     readStdin,
@@ -58,6 +58,7 @@ import {
 } from "./lib/config.mjs"
 import { detectBranch, detectRepoName } from "./lib/engram.mjs"
 import { clientFacts } from "./lib/clientPaths.mjs"
+import { capContext } from "./lib/safety.mjs"
 import { remainingMs } from "./lib/paths.mjs"
 import { readState, updateState } from "./lib/state.mjs"
 import { spawn } from "node:child_process"
@@ -165,7 +166,13 @@ try {
 
     // Repo + branch only (two instant git calls) — never `git status` on
     // the read path, it can take seconds on a large checkout.
-    const mapping = getClientMapping(payload.cwd)
+    // A present-but-invalid client mapping fails CLOSED (see inject-context).
+    const mappingStatus = getClientMappingStatus(payload.cwd)
+    if (mappingStatus.state === "invalid") {
+        debug(".ciwg-client.json is present but invalid — no session brief")
+        process.exit(0)
+    }
+    const mapping = mappingStatus.mapping ?? null
     const repo = detectRepoName(payload.cwd, { deadline })
     const branch = repo ? detectBranch(payload.cwd, { deadline }) : null
     const result = await postInject(
@@ -191,7 +198,7 @@ try {
         if (text) await hint(text)
     }
 
-    const context = result.ok && typeof result.data?.context === "string" ? result.data.context : ""
+    const context = result.ok && typeof result.data?.context === "string" ? capContext(result.data.context) : ""
     if (!context) {
         debug(result.ok ? "server injected nothing" : `inject call failed: ${result.status}`)
         process.exit(0)

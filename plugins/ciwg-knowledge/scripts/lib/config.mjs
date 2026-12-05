@@ -24,16 +24,24 @@
  * "BOM in config", and "nothing relevant" indistinguishable.
  */
 
+import { existsSync } from "node:fs"
 import { join } from "node:path"
 import { clearApiRejected, markApiRejected, resolveAuth } from "./auth.mjs"
 import { ciwgDir, debug, escapeXml, fetchWithTimeout, pluginVersion, readJson, remainingMs } from "./paths.mjs"
+import { isSafeApiBase } from "./safety.mjs"
 import { backOff, isBackedOff } from "./state.mjs"
 
 export { debug, escapeXml, pluginVersion }
 
-export const API_BASE = (
-    process.env.CIWG_KNOWLEDGE_URL || "https://api.ciwebgroup.com"
-).replace(/\/$/, "")
+const DEFAULT_API_BASE = "https://api.ciwebgroup.com"
+const requestedApiBase = (process.env.CIWG_KNOWLEDGE_URL || DEFAULT_API_BASE).replace(/\/$/, "")
+/**
+ * The bearer token goes wherever this points, so an override must be https
+ * (or plain http to loopback, for tests / a local stack). Anything else is
+ * ignored — the token is never sent over plaintext to a remote host.
+ */
+export const API_BASE = isSafeApiBase(requestedApiBase) ? requestedApiBase : DEFAULT_API_BASE
+if (API_BASE !== requestedApiBase) debug("CIWG_KNOWLEDGE_URL ignored: must be https (or http on loopback)")
 
 /**
  * Wall-clock budget for one hook process. hooks.json gives each hook 6 s;
@@ -54,6 +62,23 @@ const DEFAULT_API_TIMEOUT_MS = 4_000
 const CREDENTIAL_MEMO_MS = 1_000
 
 const MAX_INT32 = 2147483647
+
+/**
+ * The folder's client mapping and whether it can be trusted:
+ *   {state: "none"}                 no .ciwg-client.json (nothing to scope to)
+ *   {state: "ok", mapping}          a usable mapping
+ *   {state: "invalid"}              the file exists but names no usable
+ *                                   client (bad id, wrong type, empty) —
+ *                                   callers FAIL CLOSED rather than quietly
+ *                                   searching across every client.
+ */
+export function getClientMappingStatus(cwd) {
+    if (!cwd) return { state: "none" }
+    const path = join(cwd, ".ciwg-client.json")
+    if (!existsSync(path)) return { state: "none" }
+    const mapping = getClientMapping(cwd)
+    return mapping ? { state: "ok", mapping } : { state: "invalid" }
+}
 
 /** {organizationId?, clientName?} from <cwd>/.ciwg-client.json, or null. */
 export function getClientMapping(cwd) {
