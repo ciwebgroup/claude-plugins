@@ -58,6 +58,7 @@ import {
 } from "./lib/config.mjs"
 import { detectBranch, detectRepoName } from "./lib/engram.mjs"
 import { clientFacts } from "./lib/clientPaths.mjs"
+import { ENV, labelContext, notConfiguredMessage } from "./lib/environment.mjs"
 import { capContext } from "./lib/safety.mjs"
 import { remainingMs } from "./lib/paths.mjs"
 import { readState, updateState } from "./lib/state.mjs"
@@ -74,7 +75,7 @@ const AUTO_LOGIN_RESERVE_MS = 800
 async function hint(additionalContext, systemMessage) {
     await emit({
         ...(systemMessage ? { systemMessage } : {}),
-        hookSpecificOutput: { hookEventName: "SessionStart", additionalContext },
+        hookSpecificOutput: { hookEventName: "SessionStart", additionalContext: labelContext(additionalContext) },
     })
     process.exit(0)
 }
@@ -132,7 +133,7 @@ async function handleNoCredential(status, sessionId, source, deadline) {
  * sessions starting together do not both check.
  */
 function maybeSpawnSelfUpdate() {
-    if ((process.env.CIWG_AUTO_UPDATE ?? "").toLowerCase() === "off") return
+    if (!ENV.selfUpdate || (process.env.CIWG_AUTO_UPDATE ?? "").toLowerCase() === "off") return
     const last = readState().auto_update_checked_at
     if (Number.isFinite(last) && Date.now() - last < 24 * 60 * 60_000) return
     updateState({ auto_update_checked_at: Date.now() })
@@ -160,6 +161,10 @@ try {
     // Resolves the credential once (a silent — possibly proactive — refresh
     // if needed); the API calls below share the memoised result.
     const auth = await resolveCredential({ deadline, refreshWithinMs: PROACTIVE_REFRESH_MS })
+    if (!auth.ok && auth.status === "not-configured") {
+        // Staging without its settings: say so once per session start, call nothing.
+        await hint(notConfiguredMessage(), notConfiguredMessage())
+    }
     if (!auth.ok) {
         await handleNoCredential(auth.status, payload.session_id, payload.source, deadline)
     }
@@ -204,7 +209,8 @@ try {
         process.exit(0)
     }
     await emit({
-        hookSpecificOutput: { hookEventName: "SessionStart", additionalContext: context },
+        ...(ENV.isStaging ? { systemMessage: `${ENV.serverName}: using the STAGING knowledge base (not production).` } : {}),
+        hookSpecificOutput: { hookEventName: "SessionStart", additionalContext: labelContext(context) },
     })
     process.exit(0)
 } catch (error) {

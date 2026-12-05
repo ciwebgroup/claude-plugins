@@ -8,6 +8,7 @@
  */
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
+import { ENV } from "./lib/environment.mjs"
 import { debug } from "./lib/paths.mjs"
 import { updateState } from "./lib/state.mjs"
 import { applyUpdate, compareSemver, fetchLatestRelease, installedVersion } from "./lib/update.mjs"
@@ -15,7 +16,9 @@ import { applyUpdate, compareSemver, fetchLatestRelease, installedVersion } from
 const root = join(dirname(fileURLToPath(import.meta.url)), "..")
 
 try {
-    if ((process.env.CIWG_AUTO_UPDATE ?? "").toLowerCase() === "off") {
+    // The staging plugin updates through its marketplace (`/plugin update`),
+    // never from the production release zip.
+    if (!ENV.selfUpdate || (process.env.CIWG_AUTO_UPDATE ?? "").toLowerCase() === "off") {
         debug("auto-update: off")
         process.exit(0)
     }

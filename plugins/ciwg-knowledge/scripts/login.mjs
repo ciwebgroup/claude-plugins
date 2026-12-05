@@ -41,6 +41,7 @@ import {
     readAuth,
     releaseAutoLogin,
 } from "./lib/auth.mjs"
+import { ENV, notConfiguredMessage } from "./lib/environment.mjs"
 import { debug, say } from "./lib/paths.mjs"
 
 const flags = new Set(
@@ -109,6 +110,11 @@ async function autoLogin() {
 }
 
 try {
+    if (!ENV.ready && !has("help") && !has("h")) {
+        // Staging with a missing setting signs in to nothing — no fallback to production.
+        say(notConfiguredMessage())
+        process.exit(1)
+    }
     if (has("help") || has("h")) {
         usage()
     } else if (has("status")) {

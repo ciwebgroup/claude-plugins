@@ -9,6 +9,7 @@
 import { chmodSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs"
 import { homedir } from "node:os"
 import { basename, join } from "node:path"
+import { ENV } from "./environment.mjs"
 
 export function debug(...args) {
     if (process.env.CIWG_KNOWLEDGE_DEBUG) {
@@ -20,7 +21,7 @@ export function debug(...args) {
 export const say = (line) => process.stdout.write(`${line}\n`)
 
 /** ~/.ciwg — resolved at call time so tests can redirect HOME/USERPROFILE. */
-export const ciwgDir = () => join(homedir(), ".ciwg")
+export const ciwgDir = () => join(homedir(), ENV.stateDir)
 
 /**
  * ~/.ciwg exists and is owner-only (0700). The ONE place the directory is

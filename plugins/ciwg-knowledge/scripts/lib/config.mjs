@@ -28,21 +28,20 @@ import { existsSync } from "node:fs"
 import { join } from "node:path"
 import { clearApiRejected, markApiRejected, resolveAuth } from "./auth.mjs"
 import { ciwgDir, debug, escapeXml, fetchWithTimeout, pluginVersion, readJson, remainingMs } from "./paths.mjs"
-import { isSafeApiBase } from "./safety.mjs"
+import { ENV, notConfiguredMessage } from "./environment.mjs"
 import { backOff, isBackedOff } from "./state.mjs"
 
 export { debug, escapeXml, pluginVersion }
 
-const DEFAULT_API_BASE = "https://api.ciwebgroup.com"
-const requestedApiBase = (process.env.CIWG_KNOWLEDGE_URL || DEFAULT_API_BASE).replace(/\/$/, "")
 /**
- * The bearer token goes wherever this points, so an override must be https
- * (or plain http to loopback, for tests / a local stack). Anything else is
- * ignored — the token is never sent over plaintext to a remote host.
+ * The bearer token goes wherever this points. lib/environment.mjs decides:
+ * production = https (or loopback http) or the production API; staging =
+ * its own https URL, or "" (and `ENV.ready` false) — never production.
  */
-export const API_BASE = isSafeApiBase(requestedApiBase) ? requestedApiBase : DEFAULT_API_BASE
-if (API_BASE !== requestedApiBase) debug("CIWG_KNOWLEDGE_URL ignored: must be https (or http on loopback)")
-
+// Unconfigured staging gets a reserved, never-resolvable host: URLs still build,
+// but nothing can ever be sent (resolveAuth refuses first, and DNS would fail).
+export const API_BASE = ENV.ready ? ENV.apiBase : "https://not-configured.invalid"
+if (ENV.apiBaseRequested !== ENV.apiBase) debug("API URL override ignored:", ENV.isStaging ? ENV.problems.join("; ") : "must be https (or http on loopback)")
 /**
  * Wall-clock budget for one hook process. hooks.json gives each hook 6 s;
  * ~1 s is kept back for Node start-up and the stdout flush. Every API call
@@ -303,7 +302,7 @@ export async function postInject(request, opts = {}) {
             // data instead of guesswork about which version is installed.
             body: JSON.stringify({
                 ...request,
-                client: { name: "ciwg-knowledge", version: pluginVersion() },
+                client: { name: ENV.serverName, version: pluginVersion() },
             }),
         },
         opts
@@ -312,6 +311,7 @@ export async function postInject(request, opts = {}) {
 
 /** Human-actionable line for an API failure status. */
 export function describeFailure(status) {
+    if (status === "not-configured") return notConfiguredMessage()
     if (status === "no-token") {
         return "Not signed in to company knowledge. Run /ciwg-login (or `node scripts/login.mjs`) to sign in with CIWG SSO — see the ciwg-knowledge plugin README."
     }

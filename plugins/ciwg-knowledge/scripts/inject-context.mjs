@@ -32,6 +32,7 @@ import {
 } from "./lib/config.mjs"
 import { detectBranch, detectRepoName } from "./lib/engram.mjs"
 import { clientFacts } from "./lib/clientPaths.mjs"
+import { labelContext } from "./lib/environment.mjs"
 import { capContext, scrubSecrets } from "./lib/safety.mjs"
 
 /** Below this the server would not look anyway — save the round trip. */
@@ -93,7 +94,7 @@ try {
             await emit({
                 hookSpecificOutput: {
                     hookEventName: "UserPromptSubmit",
-                    additionalContext: text,
+                    additionalContext: labelContext(text),
                 },
             })
         } else {
@@ -110,7 +111,7 @@ try {
     await emit({
         hookSpecificOutput: {
             hookEventName: "UserPromptSubmit",
-            additionalContext: context,
+            additionalContext: labelContext(context),
         },
     })
     process.exit(0)

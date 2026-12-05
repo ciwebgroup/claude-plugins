@@ -59,6 +59,8 @@ import {
     updateState,
 } from "./state.mjs"
 
+import { ENV, PRODUCTION_CLIENT_ID, PRODUCTION_ISSUER } from "./environment.mjs"
+
 const normalizeIssuer = (s) => String(s).trim().replace(/\/*$/, "/")
 
 /** One Authentik application on the CIWG SSO instance
@@ -68,13 +70,15 @@ const normalizeIssuer = (s) => String(s).trim().replace(/\/*$/, "/")
  * the provider was created (it is NOT the slug). Env-overridable for
  * staging/local IdPs — and for the day the slug or client id differs from
  * these defaults (the README says how to read both off the provider page). */
-const OIDC_ISSUER = normalizeIssuer(
-    process.env.CIWG_OIDC_ISSUER ||
-        "https://sso.ciwgserver.com/application/o/ciwg-knowledge/"
-)
-export const OIDC_CLIENT_ID = (
-    process.env.CIWG_OIDC_CLIENT_ID || "lVCIMgCq4SQiQAdqHUfg7UONaOISMbpHygQXcIe1"
-).trim()
+// The values come from lib/environment.mjs: production defaults (with the
+// CIWG_OIDC_* overrides above), or — in the staging plugin — its own
+// CIWG_STAGING_OIDC_* settings, which fail closed when unset.
+const OIDC_ISSUER = ENV.isStaging
+    ? ENV.oidcIssuer
+    : normalizeIssuer(process.env.CIWG_OIDC_ISSUER || PRODUCTION_ISSUER)
+export const OIDC_CLIENT_ID = ENV.isStaging
+    ? ENV.oidcClientId
+    : (process.env.CIWG_OIDC_CLIENT_ID || PRODUCTION_CLIENT_ID).trim()
 export const OIDC_SCOPES = "openid profile email groups offline_access"
 
 const AUTH_VERSION = 1
@@ -680,7 +684,9 @@ export async function getAccessToken({
  * can never surface the token inside a Headers error message.
  */
 export function getLegacyToken() {
-    let raw = process.env.CIWG_KNOWLEDGE_TOKEN
+    // Staging reads ONLY its own token variable: a production token in the
+    // shell is never sent to the staging API.
+    let raw = process.env[ENV.tokenVar]
     if (!raw) {
         const parsed = readJson(join(ciwgDir(), "knowledge.json"))
         raw = typeof parsed?.token === "string" ? parsed.token : null
@@ -696,6 +702,8 @@ export function getLegacyToken() {
  * {ok:false, status:"no-token"|"relogin"|"network"|"http"|"busy"|"timeout"|"backoff"}.
  */
 export async function resolveAuth(tokenOpts = {}) {
+    // Staging that is not fully configured calls nothing — no fallback.
+    if (!ENV.ready) return { ok: false, status: "not-configured" }
     const legacy = getLegacyToken()
     if (legacy) {
         return { ok: true, kind: "api-token", headers: { "X-API-Token": legacy } }
