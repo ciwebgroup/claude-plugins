@@ -12,7 +12,7 @@
 
 import assert from "node:assert/strict"
 import { spawn } from "node:child_process"
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { createServer } from "node:http"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
@@ -53,6 +53,15 @@ test("staging manifest: its own name, the production version, the staging MCP se
     assert.equal(entry?.source, "./plugins/ciwg-knowledge-staging")
     assert.match(entry.description, /STAGING/)
     assert.ok(marketplace.plugins.some((p) => p.name === "ciwg-knowledge" && p.source === "./plugins/ciwg-knowledge"))
+})
+
+test("staging sign-in settings are filled in and equal the production Authentik app (same issuer and public client id)", async () => {
+    const { PRODUCTION_CLIENT_ID, PRODUCTION_ISSUER } = await import("../scripts/lib/environment.mjs")
+    const env = readJson(join(stagingDir, "environment.json"))
+    assert.equal(env.oidcIssuer, PRODUCTION_ISSUER)
+    assert.equal(env.oidcClientId, PRODUCTION_CLIENT_ID)
+    assert.equal(env.apiBase, "https://api.stg.ciwebgroup.com")
+    assert.equal(buildEnvironment(env, {}).ready, true)
 })
 
 test("staging environment.json selects staging; the production plugin has none", () => {
@@ -173,9 +182,9 @@ const stagingEnv = (extra = {}) => ({
     ...extra,
 })
 
-function mcp(env, calls) {
+function mcp(env, calls, scriptsDir = stagingScripts) {
     return new Promise((resolve, reject) => {
-        const child = spawn(process.execPath, [join(stagingScripts, "knowledge-mcp.mjs")], { cwd: fakeHome, env, stdio: ["pipe", "pipe", "ignore"], windowsHide: true })
+        const child = spawn(process.execPath, [join(scriptsDir, "knowledge-mcp.mjs")], { cwd: fakeHome, env, stdio: ["pipe", "pipe", "ignore"], windowsHide: true })
         const results = new Map()
         let buffer = ""
         child.stdout.on("data", (chunk) => {
@@ -202,9 +211,9 @@ function mcp(env, calls) {
 const INIT = ["initialize", { protocolVersion: "2024-11-05", capabilities: {}, clientInfo: { name: "test" } }]
 const SEARCH = ["tools/call", { name: "search_company_knowledge", arguments: { q: "what did we agree last week" } }]
 
-function runScript(script, env, input) {
+function runScript(script, env, input, scriptsDir = stagingScripts) {
     return new Promise((resolve) => {
-        const child = spawn(process.execPath, [join(stagingScripts, script)], { cwd: fakeHome, env, stdio: ["pipe", "pipe", "pipe"], windowsHide: true })
+        const child = spawn(process.execPath, [join(scriptsDir, script)], { cwd: fakeHome, env, stdio: ["pipe", "pipe", "pipe"], windowsHide: true })
         let out = ""
         let err = ""
         child.stdout.on("data", (c) => (out += c))
@@ -253,22 +262,27 @@ test("staging keeps its own state folder: a staging legacy file token is read fr
 test("unconfigured staging refuses to run and never falls back to production (MCP, hook, sign-in)", async () => {
     hits.staging.length = 0
     hits.production.length = 0
+    // A copy of the staging plugin whose environment.json has no sign-in settings (the shipped one is filled in).
+    const blankDir = join(fakeHome, "blank-staging")
+    cpSync(stagingDir, blankDir, { recursive: true })
+    writeFileSync(join(blankDir, "environment.json"), JSON.stringify({ ...readJson(join(stagingDir, "environment.json")), oidcIssuer: "", oidcClientId: "" }))
+    const scripts = join(blankDir, "scripts")
     const unconfigured = stagingEnv({ CIWG_STAGING_OIDC_ISSUER: "", CIWG_STAGING_OIDC_CLIENT_ID: "", CIWG_STAGING_KNOWLEDGE_TOKEN: "staging-token-2222" })
-    const [, search] = await mcp(unconfigured, [INIT, SEARCH])
+    const [, search] = await mcp(unconfigured, [INIT, SEARCH], scripts)
     assert.equal(search.result.isError, true)
     assert.match(search.result.content[0].text, /\[stage Authentik issuer — owner to confirm\]/)
     assert.match(search.result.content[0].text, /never falls back to production/)
 
-    const brief = await runScript("session-brief.mjs", unconfigured, JSON.stringify({ session_id: "s-1", cwd: fakeHome, source: "startup" }))
+    const brief = await runScript("session-brief.mjs", unconfigured, JSON.stringify({ session_id: "s-1", cwd: fakeHome, source: "startup" }), scripts)
     const briefJson = JSON.parse(brief.out)
     assert.match(briefJson.hookSpecificOutput.additionalContext, /owner to confirm/)
     assert.match(briefJson.systemMessage, /not configured/)
 
-    const login = await runScript("login.mjs", unconfigured)
+    const login = await runScript("login.mjs", unconfigured, undefined, scripts)
     assert.equal(login.code, 1)
     assert.match(login.out, /not configured/)
 
-    const prompt = await runScript("inject-context.mjs", unconfigured, JSON.stringify({ session_id: "s-1", cwd: fakeHome, prompt: "what did we agree with the client last week?" }))
+    const prompt = await runScript("inject-context.mjs", unconfigured, JSON.stringify({ session_id: "s-1", cwd: fakeHome, prompt: "what did we agree with the client last week?" }), scripts)
     assert.equal(prompt.out, "")
 
     assert.equal(hits.staging.length + hits.production.length, 0, "nothing was called anywhere")

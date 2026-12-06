@@ -1,6 +1,6 @@
 {
     "name": "@ciwebgroup/claude-plugins",
-    "version": "0.6.0",
+    "version": "0.7.0",
     "private": true,
     "description": "CI Web Group's Claude plugins — zero-dependency; `npm run package` builds the downloadable zips.",
     "type": "module",
@@ -8,7 +8,7 @@
         "node": ">=18"
     },
     "scripts": {
-        "test": "node --test plugins/ciwg-knowledge/tests/engram.test.mjs plugins/ciwg-knowledge/tests/auth.test.mjs plugins/ciwg-knowledge/tests/autologin.test.mjs plugins/ciwg-knowledge/tests/package.test.mjs plugins/ciwg-knowledge/tests/transcript.test.mjs plugins/ciwg-knowledge/tests/update.test.mjs plugins/ciwg-knowledge/tests/clientPaths.test.mjs plugins/ciwg-knowledge/tests/bible.test.mjs plugins/ciwg-knowledge/tests/staging.test.mjs plugins/hbis-outreach/tests/no-client-data.test.mjs plugins/staging-feedback-intake/tests/no-client-data.test.mjs plugins/staging-review/tests/no-client-data.test.mjs",
+        "test": "node --test plugins/ciwg-knowledge/tests/engram.test.mjs plugins/ciwg-knowledge/tests/auth.test.mjs plugins/ciwg-knowledge/tests/autologin.test.mjs plugins/ciwg-knowledge/tests/package.test.mjs plugins/ciwg-knowledge/tests/transcript.test.mjs plugins/ciwg-knowledge/tests/update.test.mjs plugins/ciwg-knowledge/tests/clientPaths.test.mjs plugins/ciwg-knowledge/tests/bible.test.mjs plugins/ciwg-knowledge/tests/localBriefs.test.mjs plugins/ciwg-knowledge/tests/staging.test.mjs plugins/hbis-outreach/tests/no-client-data.test.mjs plugins/staging-feedback-intake/tests/no-client-data.test.mjs plugins/staging-review/tests/no-client-data.test.mjs",
         "package": "node tools/package.mjs",
         "sync:staging": "node tools/sync-staging.mjs",
         "validate": "claude plugin validate plugins/ciwg-knowledge && claude plugin validate plugins/ciwg-knowledge-staging && claude plugin validate plugins/hbis-outreach && claude plugin validate plugins/staging-feedback-intake && claude plugin validate plugins/staging-review && claude plugin validate ."

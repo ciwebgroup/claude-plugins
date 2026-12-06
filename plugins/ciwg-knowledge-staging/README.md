@@ -21,8 +21,8 @@ what a client holds.
 | Setting | Value | Status |
 |---|---|---|
 | `CIWG_STAGING_KNOWLEDGE_URL` | `https://api.stg.ciwebgroup.com` (built in; override only for a local stack: https, or http on loopback) | from the ci-connect stage config |
-| `CIWG_STAGING_OIDC_ISSUER` | `[stage Authentik issuer — owner to confirm]` | **to confirm** — ask the owner |
-| `CIWG_STAGING_OIDC_CLIENT_ID` | `[stage Authentik client id — owner to confirm]` | **to confirm** — ask the owner |
+| `CIWG_STAGING_OIDC_ISSUER` | https://sso.ciwgserver.com/application/o/ciwg-knowledge/ | built in |
+| `CIWG_STAGING_OIDC_CLIENT_ID` | lVCIMgCq4SQiQAdqHUfg7UONaOISMbpHygQXcIe1 | built in |
 | `CIWG_STAGING_KNOWLEDGE_TOKEN` | optional legacy staging API token | optional |
 
 The production variables (`CIWG_KNOWLEDGE_URL`, `CIWG_OIDC_*`, `CIWG_KNOWLEDGE_TOKEN`)

@@ -375,11 +375,29 @@ production. Install it next to (or instead of) the production one:
   refuses to run (hooks silent, tools return an error, `/ciwg-login` exits 1)
   until all of them are set, the URL is https (or loopback http) and is not the
   production API. No fallback, no self-update.
-- **Open items to confirm** (not derivable from the ci-connect repo):
-  `[stage Authentik issuer — owner to confirm]` and
-  `[stage Authentik client id — owner to confirm]`. The stage API base,
-  `https://api.stg.ciwebgroup.com`, is built in.
+- **Sign-in settings (built in).** Stage's web-services trusts the **same**
+  Authentik app as production, so the staging plugin uses the same issuer
+  (`https://sso.ciwgserver.com/application/o/ciwg-knowledge/`) and the same
+  public OAuth client id (not a secret) as `ciwg-knowledge`, with the stage API
+  `https://api.stg.ciwebgroup.com` (MCP at `/mcp`). Nothing to configure: run
+  `/ciwg-login`. The tokens still never mix: the staging plugin signs in
+  separately and keeps its token in `~/.ciwg-staging/`, never `~/.ciwg/`.
 
+## Local client briefs (hydra-sites)
+
+In a `hydra-sites` checkout a client's briefs live at
+`overrides/<slug>/.onboarding/hbis/`: HBIS brief files plus `design-*` (visual /
+design brief), `content-*` (content / site map), `brand-*` (brand guidelines) and
+`compliance-*` (binding rules). When the session is on a client (the working
+directory is under `overrides/<slug>/`, or the session touched that client's
+files, or the worktree folder is named for the client), the session brief and
+each prompt injection append a small `<local-client-briefs>` block: the files
+listed by kind (names and sizes only, **never contents**), with the instruction
+to read them directly (they are local and authoritative for the build) and to
+treat `compliance-*` as binding rules. Only the current client is ever listed;
+no files, no folder or any error means nothing is added. File names are treated
+as untrusted data (safe characters only, capped, symlinks and sub-folders
+skipped). Shared code: both plugins get it (`scripts/lib/localBriefs.mjs`).
 ## Authentik configuration (admin, one-time)
 
 **One** OAuth2/OpenID provider + application on `https://sso.ciwgserver.com`,
@@ -466,6 +484,7 @@ remains for a private repo with a server-side read-only token.
   hooks, and a scan of the PUBLIC repo for client identifiers (stored as
   hashes), secrets, retired system names and unexpected hostnames.
 
+- `localBriefs.test.mjs` — local client briefs: current client only, names/sizes never contents, binding compliance wording, fail-open, hostile names dropped.
 - `staging.test.mjs` — the staging plugin: generated copy has not drifted,
   uses the staging base and its own state folder (never production's), fails
   closed when unconfigured, no fallback to production, STAGING labels present

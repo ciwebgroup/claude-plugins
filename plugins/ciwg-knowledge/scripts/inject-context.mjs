@@ -32,6 +32,7 @@ import {
 } from "./lib/config.mjs"
 import { detectBranch, detectRepoName } from "./lib/engram.mjs"
 import { clientFacts } from "./lib/clientPaths.mjs"
+import { localBriefsContext } from "./lib/localBriefs.mjs"
 import { labelContext } from "./lib/environment.mjs"
 import { capContext, scrubSecrets } from "./lib/safety.mjs"
 
@@ -103,7 +104,10 @@ try {
         process.exit(0)
     }
 
-    const context = result.ok && typeof result.data?.context === "string" ? capContext(result.data.context) : ""
+    const serverContext = result.ok && typeof result.data?.context === "string" ? capContext(result.data.context) : ""
+    // Local brief files for the current client (names + sizes only), appended after the capped server context.
+    const localBriefs = localBriefsContext(payload.session_id, payload.cwd)
+    const context = [serverContext, localBriefs].filter(Boolean).join("\n\n")
     if (!context) {
         debug(result.ok ? "server injected nothing" : `inject call failed: ${result.status}`)
         process.exit(0)
