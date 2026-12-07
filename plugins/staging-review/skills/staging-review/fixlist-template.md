@@ -40,8 +40,9 @@ Checked against: <brief file> + <post-brief decisions: who, when>.
 
 ## Launch readiness (doesn't hold the client link; blocks go-live)
 Each item names an owner and a "done when".
-- **Test lead:** <Viber's TEST lead per form: stored in PMS? in the client's inbox? / not sent yet>. WhatConverts confirmation re-checked after launch.
-- **Phone numbers:** <numbers on the site NOT SWAPPED by call tracking, with page counts>; Google listing shows <tracking line / raw number>; <booking buttons whose leads reach neither WhatConverts nor GA4>.
+- **Call tracking:** <yes, WhatConverts profile <id> / none, <reason>>. With none, skip the WhatConverts and swap parts below.
+- **Test lead:** <Viber's TEST lead per form: stored in PMS? in the client's inbox? / not sent yet>. WhatConverts confirmation re-checked after launch (only if the client has call tracking).
+- **Phone numbers:** <with tracking: numbers on the site NOT SWAPPED by call tracking, with page counts / without: any page not showing the one correct office number>; Google listing shows <tracking line / raw number>; <booking buttons whose leads reach neither WhatConverts nor GA4>.
 - **Legacy URLs:** <N> old addresses checked: <a> x 404, <b> x generic (land on a hub), <c> x chain. Sample: <old -> current -> should be>. Full TSV in the next comment.
 - **First visit on a phone:** <call button covered by the cookie banner / chat invite on <pages>; no sticky call bar>.
 - **GA4 + Search Console:** <key events for calls and forms set? Search Console verified and API access granted?>

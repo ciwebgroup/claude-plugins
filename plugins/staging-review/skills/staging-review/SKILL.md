@@ -90,6 +90,12 @@ person's preference.
   production after launch (step 11). Never call the *build* blocked over them.
   (WhatConverts' tag is often injected late by WP Rocket or Tag Manager, so it isn't visible
   in page source — don't report "no call tracking" from source alone.)
+- **Not every client has call tracking** (2026-12-03). Clients under 600 a month in MRR are
+  losing WhatConverts, and some clients asked to have tracking removed. Confirm the client's
+  tracking status first (step 6d, item 0). With no call tracking, skip every WhatConverts and
+  swap check: the phone-number check only confirms the site shows one correct office number,
+  and the test lead only has to land in the PMS and the client's inbox. Never list "add call
+  tracking" or "add a tracking number" as a fix for these clients.
 
 ### Live-site claims stay (2026-10-16, refined 10-21)
 
@@ -191,7 +197,8 @@ the name and message, then posts on the task where it was confirmed:
   against the brief; don't assume the default.
 
 WhatConverts usually isn't on staging, so its half of the proof goes under **Launch
-readiness** as "test lead visible in WhatConverts", re-checked at step 11. If the Viber
+readiness** as "test lead visible in WhatConverts", re-checked at step 11. For a client with
+no call tracking (step 6d, item 0), drop that half: PMS + inbox is the whole proof. If the Viber
 hasn't posted the test-lead proof, the review can still pass on content, but the item stays
 open as a go-live blocker.
 
@@ -308,9 +315,20 @@ access, and a production site months behind its branch. None of these hold the c
 review link, but **each one blocks go-live**. Check them here, list them under **Launch
 readiness** with an owner, and re-check on production at step 11.
 
+0. **Does this client have call tracking?** Check before items 1 to 3. Signs it does: a
+   WhatConverts profile for the domain (the reporting connector's `find_client` / `wc_leads`
+   returns it) and no note that tracking was cancelled. Signs it doesn't: no profile, the
+   Asana task or client channel says tracking was cancelled or removed at the client's
+   request, or the account is under 600 a month in MRR (WhatConverts is being cancelled for
+   those). If unsure, ask the AM in one line and treat it as "no tracking" until they answer.
+   Write the answer at the top of the Launch readiness section ("Call tracking: yes,
+   WhatConverts profile <id>" or "Call tracking: none, <reason>").
 1. **Test lead** — the Viber's proof from step 4 (stored in the PMS + in the client's inbox).
    Missing proof is an open item, not a pass.
-2. **Phone numbers vs call tracking.**
+2. **Phone numbers vs call tracking.** *No call tracking:* run `phones.py` with no swap
+   numbers and only check that every page shows the same, correct office number (the one in
+   the brief and on the Google listing). Skip the swap and GBP-tracking-line checks below and
+   go to item 3. *With call tracking:*
    ```bash
    python3 scripts/phones.py <work-dir>/<slug> <number WhatConverts replaces> [...]
    ```
@@ -440,8 +458,11 @@ items against **production** and post the result on the task:
    flag it to the platform team before anything else.
 2. The Viber's TEST lead (or a fresh one, sent by the Viber) is visible in **WhatConverts**,
    and the numbers on the live homepage and `/contact` swap to tracking numbers in a normal
-   browser with no consent choice saved.
-3. The Google Business Profile shows the GBP tracking line.
+   browser with no consent choice saved. *No call tracking:* skip WhatConverts; confirm the
+   TEST lead reached the PMS and the client's inbox, and the live pages show the correct
+   office number.
+3. The Google Business Profile shows the GBP tracking line. *No call tracking:* it shows the
+   same office number as the site.
 4. `legacy-redirects.py` against the production host: 0 × 404, 0 × chain. Wait ~15 minutes
    after the deploy first, because warm edge caches serve the old redirect map for a few minutes
    and can cache a 404 for 24 hours.
