@@ -18,7 +18,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, wr
 import { createServer } from "node:http"
 import { tmpdir } from "node:os"
 import { dirname, join, relative } from "node:path"
-import { after, before, test } from "node:test"
+import { after, before, describe, test } from "node:test"
 import { fileURLToPath } from "node:url"
 
 const pluginDir = join(dirname(fileURLToPath(import.meta.url)), "..")
@@ -31,7 +31,8 @@ process.env.USERPROFILE = fakeHome
 after(() => rmSync(fakeHome, { recursive: true, force: true }))
 
 const { scrubSecrets, isSafeApiBase, frameUntrusted, capContext, MAX_CONTEXT_CHARS } = await import("../scripts/lib/safety.mjs")
-const { resolveSearchScope } = await import("../scripts/lib/scope.mjs")
+const { INVALID_MAPPING_MESSAGE, resolveSearchScope } = await import("../scripts/lib/scope.mjs")
+const { searchAnswer } = await import("../scripts/lib/searchAnswer.mjs")
 const { getClientMappingStatus } = await import("../scripts/lib/config.mjs")
 
 // ------------------------------------------------------------------ pure
@@ -94,6 +95,79 @@ test("resolveSearchScope: explicit > all_clients > mapped folder; a bad mapping 
     assert.deepEqual(resolveSearchScope({}, { state: "invalid" }), { ok: false, reason: "invalid-mapping" })
     assert.equal(resolveSearchScope({ allClients: true }, { state: "invalid" }).ok, true, "the explicit opt-out still works")
     assert.equal(resolveSearchScope({ organizationId: 3 }, { state: "invalid" }).ok, true)
+})
+
+test("resolveSearchScope: an unmapped folder in a client's site scopes to that site; a mapping, an explicit id or all_clients wins", () => {
+    const none = { state: "none" }
+    assert.deepEqual(resolveSearchScope({}, none, "northwindplumbing"), { ok: true, site: "northwindplumbing", scopedBy: "site" })
+    assert.deepEqual(resolveSearchScope({}, { state: "ok", mapping: { organizationId: 7 } }, "northwindplumbing"), { ok: true, organizationId: 7, scopedBy: "folder" })
+    assert.deepEqual(resolveSearchScope({ organizationId: 9 }, none, "northwindplumbing"), { ok: true, organizationId: 9, scopedBy: "explicit" })
+    assert.deepEqual(resolveSearchScope({ allClients: true }, none, "northwindplumbing"), { ok: true, scopedBy: "all" })
+    assert.deepEqual(resolveSearchScope({}, { state: "invalid" }, "northwindplumbing"), { ok: false, reason: "invalid-mapping" })
+    assert.deepEqual(resolveSearchScope({}, none, null), { ok: true, scopedBy: "none" })
+})
+
+describe("searchAnswer: what search_company_knowledge answers", () => {
+    const hit = (over) => ({ sourceType: "site-brief", sourceId: "x", chunkIndex: 0, score: 0.8, organizationId: 7, summary: null, content: "text", createdAt: "2026-01-01", ...over })
+    const none = { state: "none" }
+    /** A fake search: `site` slugs in `linked` resolve to their organization; any other site is the API's 404. */
+    const fakeSearch = (hits, linked = { northwindplumbing: 7 }) => {
+        const calls = []
+        const search = async (query) => {
+            calls.push(query)
+            if (query.site && !linked[query.site]) return { ok: false, status: 404 }
+            return { ok: true, data: { mode: "vector", hits, ...(query.site ? { site: { slug: query.site, organizationId: linked[query.site] } } : {}) } }
+        }
+        return { calls, search }
+    }
+    const ask = (search, { folder = none, site = null, ...request } = {}) => searchAnswer({ q: "q", sources: 5, ...request }, { folder, site, search })
+
+    test("in a client's site folder the search is scoped to that site's client", async () => {
+        const fake = fakeSearch([hit({})])
+        const answer = await ask(fake.search, { site: "northwindplumbing" })
+        assert.equal(fake.calls[0].site, "northwindplumbing")
+        assert.equal(fake.calls[0].organizationId, undefined)
+        assert.deepEqual([answer.payload.scopedBy, answer.payload.site, answer.payload.organizationId], ["site", "northwindplumbing", 7])
+    })
+
+    test("a site folder no client holds searches across clients, and says so", async () => {
+        const fake = fakeSearch([hit({})])
+        const answer = await ask(fake.search, { site: "ghost-co" })
+        assert.deepEqual(fake.calls.map((c) => c.site), ["ghost-co", undefined])
+        assert.equal(answer.payload.scopedBy, "none")
+        assert.match(answer.payload.warning, /ghost-co/)
+        assert.match(answer.payload.warning, /organization_id/)
+    })
+
+    test("a bad mapping refuses before any search; a failed search answers its status", async () => {
+        const fake = fakeSearch([])
+        assert.deepEqual(await ask(fake.search, { folder: { state: "invalid" }, site: "northwindplumbing" }), { ok: false, message: INVALID_MAPPING_MESSAGE })
+        assert.equal(fake.calls.length, 0)
+        assert.deepEqual(await ask(async () => ({ ok: false, status: "relogin" })), { ok: false, status: "relogin" })
+    })
+
+    test("identical text from two sources is one hit", async () => {
+        const fake = fakeSearch([
+            hit({ sourceId: "a:hbis:Brief.md#s1", content: "We repair  furnaces.\n" }),
+            hit({ sourceId: "a:hbis:Brief-corrected.md#s1", content: "We repair furnaces." }),
+            hit({ sourceId: "a:design:design-a.md#file", content: "Navy and orange." }),
+        ])
+        assert.deepEqual((await ask(fake.search)).payload.hits.map((h) => h.source), ["site-brief:a:hbis:Brief.md#s1#0", "site-brief:a:design:design-a.md#file#0"])
+    })
+
+    test("results from more than one client, unscoped, carry a warning naming the organizations", async () => {
+        const mixed = fakeSearch([hit({ sourceId: "1", organizationId: 7, content: "one" }), hit({ sourceId: "2", organizationId: 8, content: "two" })])
+        assert.match((await ask(mixed.search)).payload.warning, /2 different client organizations \(7, 8\)/)
+        const single = fakeSearch([hit({ sourceId: "1", content: "one" }), hit({ sourceId: "2", content: "two" })])
+        assert.equal((await ask(single.search)).payload.warning, undefined)
+    })
+
+    test("a summary is trimmed, and a hit says when it happened", async () => {
+        const fake = fakeSearch([hit({ sourceType: "fathom-meeting", summary: "s".repeat(2000), occurredAt: "2026-12-01T15:00:00.000Z" })])
+        const [first] = (await ask(fake.search)).payload.hits
+        assert.ok(first.summary.length <= 600)
+        assert.equal(first.occurredAt, "2026-12-01T15:00:00.000Z")
+    })
 })
 
 test("getClientMappingStatus: none / ok / invalid", () => {

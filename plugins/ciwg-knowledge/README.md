@@ -338,6 +338,12 @@ retrieval keeps working.
   to that client automatically. Pass `organization_id` to ask about a
   different client, or `all_clients: true` for a deliberate cross-client
   question. Folders without a mapping behave as before.
+- (0.7.1) Without a mapping, a folder inside a client's site in a hydra-sites
+  checkout (`overrides/<slug>/`, or a `hydra-sites-<slug>` checkout) scopes the
+  search to that site's client; the server resolves the site to its client. A
+  site no single client holds searches every client and the answer says so.
+  An unscoped answer whose hits span more than one client carries a warning
+  naming them; two sources with identical text are one hit.
 - A `.ciwg-client.json` that exists but names no usable client (bad or
   non-positive `organizationId`, malformed JSON) **fails closed**: the
   prompt and session hooks inject nothing and the search tool refuses with an
