@@ -21,7 +21,9 @@ Drop the finished file right here in this channel. **Please have your HBIS brief
 **Design brief — how your site should look, feel and convert.** About 20–30 minutes: https://claude.ai/artifact/7Bxeto7yCA7oKckW5yhYAc
 Copy the prompt in Part B into the same AI assistant, answer its questions one section at a time, and drop the finished brief here too.
 
-Your content prompt will come next, and we'll reach out here to book your launch call.
+**Content build map: every page your site needs, service by city.** The prompt is attached to this message as a file. Paste all of it into the same AI assistant, fill in your website, a link to each Google Business Profile and how far you travel for work, then drop the finished build map here too.
+
+We'll reach out here to book your launch call.
 
 **New to AI tools?** No problem at all — just say so here and we'll walk you through it.
 

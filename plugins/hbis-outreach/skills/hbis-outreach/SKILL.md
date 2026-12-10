@@ -524,8 +524,12 @@ older queue-position copy is retired. Keep all of this in any rewrite:
   assistant and posts the result in their channel. Open the link logged out
   before a batch to confirm it still loads publicly. Never link an internal
   review copy of the design brief: those carry staff notes.
-- **The content prompt still "comes next".** It has no public link yet, so do
-  not invent one.
+- **Content prompt goes in the same message, as a file.** Attach
+  `content-strategy-prompt.md` (the 2026-11-30 revision: cities from the travel
+  radius around each Google Business Profile, the full service-by-city matrix
+  written out, and a page count check). It has no public link yet, so attach the
+  file; never invent a link, and never send the older 2026-10-30 version. Required
+  on every account per the growth team (2026-12-10).
 - **No queue, build-order or timeline promise.** Never promise a start date or
   a place in line while a start gate is still open.
 - **`--sales <Slack ID>`** adds "<@sales> is wrapping up your account setup with
