@@ -11,7 +11,7 @@
  */
 
 import { existsSync, mkdirSync, readdirSync, statSync } from "node:fs"
-import { basename, dirname, isAbsolute, join } from "node:path"
+import { basename, dirname, isAbsolute, join, relative, sep } from "node:path"
 import { ciwgDir, ensureCiwgDir, readJson, rmQuiet, writeJsonAtomic } from "./paths.mjs"
 
 export const MAX_PATHS = 10
@@ -99,6 +99,25 @@ export function hydraSitesRoot(dir) {
         current = parent
     }
     return null
+}
+
+const SITE_SLUG = /^[a-z0-9][a-z0-9-]{0,61}[a-z0-9]$/
+/** Checkout names that are a repo, not a client: the sandbox. */
+const NOT_A_SITE = new Set(["sandbox"])
+
+/**
+ * The client site a working folder is for, or null: inside `overrides/<slug>/`
+ * of a hydra-sites checkout, or a checkout named `hydra-sites-<slug>`. The
+ * server resolves the slug to its client (the site's own record); this never
+ * guesses an organization.
+ */
+export function siteSlugOf(cwd) {
+    const root = hydraSitesRoot(cwd)
+    if (!root) return null
+    const inside = relative(root, cwd).split(sep)
+    if (inside[0] === "overrides" && SITE_SLUG.test(inside[1] ?? "")) return inside[1]
+    const named = /^hydra-sites-(.+)$/.exec(basename(root))?.[1]
+    return named && SITE_SLUG.test(named) && !NOT_A_SITE.has(named) ? named : null
 }
 
 /** Client facts for the inject call: only inside a hydra-sites checkout. */

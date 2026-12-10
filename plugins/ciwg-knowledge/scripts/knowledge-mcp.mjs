@@ -45,7 +45,8 @@ import {
 import { debug, pluginVersion } from "./lib/paths.mjs"
 import { ENV, STAGING_BANNER } from "./lib/environment.mjs"
 import { frameUntrusted } from "./lib/safety.mjs"
-import { INVALID_MAPPING_MESSAGE, resolveSearchScope } from "./lib/scope.mjs"
+import { siteSlugOf } from "./lib/clientPaths.mjs"
+import { searchAnswer } from "./lib/searchAnswer.mjs"
 
 /**
  * A human is waiting on a tool call, not a hook timer: the API call itself
@@ -83,7 +84,7 @@ const TOOLS = [
                 organization_id: {
                     type: "integer",
                     description:
-                        "Restrict to one client organization (ci-connect organization id) when it is known. When omitted and the working folder is mapped to a client (.ciwg-client.json), the search is scoped to that client automatically.",
+                        "Restrict to one client organization (ci-connect organization id) when it is known. When omitted, a working folder mapped to a client (.ciwg-client.json), or inside a client's site in a hydra-sites checkout (overrides/<slug>/, or a hydra-sites-<slug> checkout), scopes the search to that client automatically.",
                 },
                 all_clients: {
                     type: "boolean",
@@ -133,15 +134,6 @@ function replyError(id, code, message) {
 const frameAttrs = ENV.isStaging ? 'environment="staging"' : ""
 const text = (t) => ({ content: [{ type: "text", text: t }], isError: false })
 const errText = (t) => ({ content: [{ type: "text", text: t }], isError: true })
-
-/** UTF-16 clamp with an ellipsis (never splits a surrogate pair). */
-const clip = (s, n) => {
-    if (s.length <= n) return s
-    let cut = s.slice(0, n - 1)
-    const last = cut.charCodeAt(cut.length - 1)
-    if (last >= 0xd800 && last <= 0xdbff) cut = cut.slice(0, -1)
-    return `${cut}…`
-}
 
 const clampInt = (value, min, max) => {
     const n = typeof value === "number" ? Math.floor(value) : Number(value)
@@ -221,71 +213,23 @@ async function signInOnDemand(status) {
 
 async function callTool(name, args) {
     if (name === "search_company_knowledge") {
-        const scope = resolveSearchScope(
-            {
-                organizationId: clampInt(args.organization_id, 1, 2147483647),
-                allClients: args.all_clients === true,
-            },
-            getClientMappingStatus(process.cwd())
-        )
-        if (!scope.ok) return errText(INVALID_MAPPING_MESSAGE)
-        const result = await searchKnowledge(
+        const cwd = process.cwd()
+        const answer = await searchAnswer(
             {
                 q: String(args.q ?? ""),
-                organizationId: scope.organizationId,
-                sourceTypes:
-                    typeof args.source_type === "string" && args.source_type
-                        ? [args.source_type]
-                        : undefined,
-                // Over-fetch chunks: several usually belong to one source
-                // and the answer keeps one per source.
-                limit: Math.min((clampInt(args.limit, 1, 8) ?? 5) * 3, 24),
+                organizationId: clampInt(args.organization_id, 1, 2147483647),
+                allClients: args.all_clients === true,
+                sourceTypes: typeof args.source_type === "string" && args.source_type ? [args.source_type] : undefined,
+                sources: clampInt(args.limit, 1, 8) ?? 5,
             },
-            toolOpts()
+            { folder: getClientMappingStatus(cwd), site: siteSlugOf(cwd), search: (query) => searchKnowledge(query, toolOpts()) }
         )
-        if (!result.ok) {
-            if (SIGN_IN_STATUSES.has(result.status)) return signInOnDemand(result.status)
-            return errText(describeFailure(result.status))
+        if (!answer.ok) {
+            if (answer.message) return errText(answer.message)
+            if (SIGN_IN_STATUSES.has(answer.status)) return signInOnDemand(answer.status)
+            return errText(describeFailure(answer.status))
         }
-        const sources = clampInt(args.limit, 1, 8) ?? 5
-        // One hit per source (the best-scoring chunk), the summary once and
-        // clipped, the whole answer capped: a 15-hit page that repeats a
-        // 5k-char meeting summary per chunk blew the tool-output limit.
-        const hits = []
-        const seen = new Set()
-        let chars = 0
-        for (const h of result.data.hits ?? []) {
-            const sourceKey = `${h.sourceType}:${h.sourceId}`
-            if (seen.has(sourceKey)) continue
-            const hit = {
-                source: `${sourceKey}#${h.chunkIndex}`,
-                score: h.score,
-                ...(typeof h.matched === "string" ? { matched: h.matched } : {}),
-                organizationId: h.organizationId,
-                summary: typeof h.summary === "string" ? clip(h.summary, 1500) : null,
-                content: clip(String(h.content ?? ""), 700),
-                createdAt: h.createdAt,
-            }
-            const size = JSON.stringify(hit).length
-            if (hits.length > 0 && chars + size > 20_000) break
-            seen.add(sourceKey)
-            hits.push(hit)
-            chars += size
-            if (hits.length >= sources) break
-        }
-        const payload = {
-            mode: result.data.mode,
-            scopedBy: scope.scopedBy,
-            ...(scope.organizationId !== undefined ? { organizationId: scope.organizationId } : {}),
-            ...(result.data.entities ? { entities: result.data.entities } : {}),
-            hits,
-            ...(hits.length === 0
-                ? {
-                      note: "Nothing relevant was found. Say so plainly; do not guess. Mark any unknown fact as [<what> — owner to confirm].",
-                  }
-                : {}),
-        }
-        return text(frameUntrusted(JSON.stringify(payload, null, 2), frameAttrs))
+        return text(frameUntrusted(JSON.stringify(answer.payload, null, 2), frameAttrs))
     }
     if (name === "get_source_artifacts") {
         const result = await getSourceArtifacts(

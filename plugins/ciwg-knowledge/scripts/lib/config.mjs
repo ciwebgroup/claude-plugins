@@ -190,13 +190,16 @@ async function apiRequest(
 
 /** GET /api/v1/knowledge/search. See apiRequest for the result shape. */
 export async function searchKnowledge(
-    { q, organizationId, sourceTypes, limit, minScore },
+    { q, organizationId, site, sourceTypes, limit, minScore },
     opts = {}
 ) {
     const url = new URL(`${API_BASE}/api/v1/knowledge/search`)
     url.searchParams.set("q", String(q).slice(0, 500))
     if (organizationId != null) {
         url.searchParams.set("organization_id", String(organizationId))
+    } else if (site) {
+        // A client site slug: the server scopes to the client whose site it is, or answers 404.
+        url.searchParams.set("site", String(site))
     }
     if (sourceTypes?.length) {
         url.searchParams.set("source_type", sourceTypes.join(","))

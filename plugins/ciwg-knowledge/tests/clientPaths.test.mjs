@@ -8,7 +8,7 @@ const fakeHome = mkdtempSync(join(tmpdir(), "client-paths-home-"))
 process.env.HOME = fakeHome
 process.env.USERPROFILE = fakeHome
 
-const { MAX_PATHS, SITE_REPO, clientFacts, clientShapedPath, folderName, hydraSitesRoot, recentClientPaths, rememberClientPath } =
+const { MAX_PATHS, SITE_REPO, clientFacts, clientShapedPath, folderName, hydraSitesRoot, recentClientPaths, rememberClientPath, siteSlugOf } =
     await import("../scripts/lib/clientPaths.mjs")
 
 /** A minimal hydra-sites checkout: identified by its own marker files. */
@@ -36,6 +36,20 @@ test("keeps only the client-shaped part of hydra-sites paths", () => {
 test("recognises a hydra-sites checkout by its files, from any depth", () => {
     assert.equal(hydraSitesRoot(join(hydra, "overrides", "northwindplumbing", "components")), hydra)
     assert.equal(hydraSitesRoot(join(elsewhere, "overrides", "partials")), null)
+})
+
+test("the site a working folder is for: inside overrides/<slug>, or a hydra-sites-<slug> checkout", () => {
+    assert.equal(siteSlugOf(join(hydra, "overrides", "northwindplumbing", "components")), "northwindplumbing")
+    assert.equal(siteSlugOf(join(hydra, "overrides", "northwindplumbing")), "northwindplumbing")
+    const perClient = fakeHydra("hydra-sites-contosocomfort")
+    assert.equal(siteSlugOf(perClient), "contosocomfort")
+    assert.equal(siteSlugOf(join(perClient, "src")), "contosocomfort")
+    // The sandbox repo, a branch-named worktree, the repo root, anywhere else: no site.
+    assert.equal(siteSlugOf(fakeHydra("hydra-sites-sandbox")), null)
+    assert.equal(siteSlugOf(fakeHydra("hydra-sites")), null)
+    assert.equal(siteSlugOf(hydra), null)
+    assert.equal(siteSlugOf(join(elsewhere, "overrides", "partials")), null)
+    assert.equal(siteSlugOf(undefined), null)
 })
 
 test("remembers client files only inside hydra-sites, newest first, deduplicated and capped", () => {

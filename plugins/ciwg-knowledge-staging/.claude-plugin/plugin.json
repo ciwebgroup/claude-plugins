@@ -1,6 +1,6 @@
 {
     "name": "ciwg-knowledge-staging",
-    "version": "0.7.0",
+    "version": "0.7.1",
     "description": "STAGING variant of ciwg-knowledge for vibers: the same hooks, MCP tools and skill, pointed at the STAGING knowledge API with its own sign-in and its own ~/.ciwg-staging folder. Test data, not production. Refuses to run until its staging settings are configured; never falls back to production.",
     "author": {
         "name": "CI Web Group"
